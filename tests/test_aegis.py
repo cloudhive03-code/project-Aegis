@@ -1,12 +1,16 @@
+from copy import deepcopy
 
 import pytest
 
-from exceptions import LogParseError, NotificationError
+from aegis import Aegis
+from exceptions import (
+    ConcurrentUpdateError,
+    LogParseError,
+    NotificationError
+)
 from incident import Incident
 from repos import JSONIncidentRepository
 from service import AegisService
-
-from aegis import Aegis
 
 class FakeRepository:
     def __init__(self):
@@ -25,14 +29,31 @@ class FakeRepository:
 
         return None
 
-    def update(self, incident_id, updates):
+    def update(
+        self,
+        incident_id,
+        updates,
+        *,
+        expected_version
+    ):
         incident = self.get_by_id(incident_id)
 
         if incident is None:
-            return
+            raise ValueError(
+                f"Incident {incident_id} not found."
+            )
+
+        if incident.version != expected_version:
+            raise ConcurrentUpdateError(
+                f"Incident {incident_id} has changed. "
+                f"Expected version {expected_version}, "
+                f"found version {incident.version}."
+            )
 
         for key, value in updates.items():
             setattr(incident, key, value)
+
+        incident.version += 1
 
 
 class FakeAlertService:
@@ -109,7 +130,72 @@ def test_aegis_updates_incident_status():
     )
 
     assert incident.status == "Investigating"
-    
+
+def test_aegis_does_not_modify_incident_after_stale_update():
+    class StaleRepository(FakeRepository):
+        def get_by_id(self, incident_id):
+            stored_incident = super().get_by_id(incident_id)
+
+            if stored_incident is None:
+                return None
+
+            # Return a detached snapshot, like the real repository.
+            self.retrieved_snapshot = deepcopy(stored_incident)
+            return self.retrieved_snapshot
+
+        def update(
+            self,
+            incident_id,
+            updates,
+            *,
+            expected_version
+        ):
+            # Simulate another writer changing persisted data.
+            stored_incident = next(
+                incident
+                for incident in self.saved_incidents
+                if incident.id == incident_id
+            )
+
+            stored_incident.version += 1
+
+            # Reject the stale snapshot.
+            if stored_incident.version != expected_version:
+                raise ConcurrentUpdateError(
+                    f"Incident {incident_id} has changed."
+                )
+
+    repository = StaleRepository()
+    alert_service = FakeAlertService()
+
+    aegis = Aegis(
+        repository=repository,
+        alert_service=alert_service
+    )
+
+    incident = Incident(
+        "INC-204",
+        "2026-11-28 12:00:00",
+        "WARNING",
+        "admin",
+        "192.168.1.20"
+    )
+
+    repository.save(incident)
+
+    with pytest.raises(ConcurrentUpdateError):
+        aegis.update_incident_status(
+            "INC-204",
+            "Investigating"
+        )
+
+    # The service's detached snapshot must remain unchanged.
+    assert repository.retrieved_snapshot.status == "Open"
+    assert repository.retrieved_snapshot.version == 1
+
+    # The simulated concurrent writer advanced persisted state.
+    assert incident.version == 2
+
 def test_aegis_rejects_missing_incident():
     repository = FakeRepository()
     alert_service = FakeAlertService()

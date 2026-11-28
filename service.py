@@ -1,3 +1,4 @@
+from copy import deepcopy
 
 from audit import ConsoleAuditLogger
 from exceptions import NotificationError
@@ -78,13 +79,23 @@ class AegisService:
                 f"Incident {incident_id} not found."
             )
 
-        incident.update_status(new_status)
+        expected_version = incident.version
+
+        # Validate the transition on a separate object.
+        candidate = deepcopy(incident)
+        candidate.update_status(new_status)
 
         self.repository.update(
             incident_id,
-            {"status": incident.status}
+            {"status": candidate.status},
+            expected_version=expected_version
         )
-        
+
+        # Reflect the change locally only after persistence succeeds.
+        incident.status = candidate.status
+        incident.version = expected_version + 1
+
+
     def resolve_incident(
         self,
         incident_id: str,
@@ -99,7 +110,11 @@ class AegisService:
                 f"Incident {incident_id} not found"
             )
 
-        incident.resolve(
+        expected_version = incident.version
+
+        # Validate resolution on a separate object.
+        candidate = deepcopy(incident)
+        candidate.resolve(
             resolved_by,
             resolution_notes
         )
@@ -107,15 +122,23 @@ class AegisService:
         self.repository.update(
             incident_id,
             {
-                "status": incident.status,
-                "resolved_by": incident.resolved_by,
-                "resolution_notes": incident.resolution_notes,
-                "resolved_at": incident.resolved_at
-            }
+                "status": candidate.status,
+                "resolved_by": candidate.resolved_by,
+                "resolution_notes": candidate.resolution_notes,
+                "resolved_at": candidate.resolved_at
+            },
+            expected_version=expected_version
         )
 
+        # Synchronize the original object after a successful update.
+        incident.status = candidate.status
+        incident.resolved_by = candidate.resolved_by
+        incident.resolution_notes = candidate.resolution_notes
+        incident.resolved_at = candidate.resolved_at
+        incident.version = expected_version + 1
+
         return incident
-    
+
     def generate_incident_id(self) -> IncidentIdResult:
         incidents = self.repository.load()
 
@@ -125,6 +148,8 @@ class AegisService:
         ]
 
         return self.id_generator.next_id(existing_ids)
+
+
     
     def check_incident_id_sequence(self) -> IncidentIdResult:
         incidents = self.repository.load()

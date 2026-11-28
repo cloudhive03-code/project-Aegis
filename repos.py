@@ -8,8 +8,12 @@ from typing import Iterator, Protocol
 
 import portalocker
 
-from exceptions import RepositoryDataError
+from exceptions import (
+    ConcurrentUpdateError,
+    RepositoryDataError
+)
 from incident import Incident
+
 
 class IncidentRepository(Protocol):
     def save(self, incident: Incident) -> None:
@@ -21,7 +25,13 @@ class IncidentRepository(Protocol):
     def get_by_id(self, incident_id: str) -> Incident | None:
         ...
 
-    def update(self, incident_id: str, updates: dict) -> None:
+    def update(
+        self,
+        incident_id: str,
+        updates: dict,
+        *,
+        expected_version: int
+    ) -> None:
         ...
 
 
@@ -106,7 +116,6 @@ class JSONIncidentRepository:
             incidents.append(incident_data)
             self._write_incidents(incidents)
 
-
     def load(self) -> list[dict]:
         try:
             with open("incidents.json", "r", encoding="utf-8") as file:
@@ -145,12 +154,28 @@ class JSONIncidentRepository:
                 incident.resolved_by = data.get("resolved_by")
                 incident.resolution_notes = data.get("resolution_notes")
                 incident.resolved_at = data.get("resolved_at")
+                incident.version = data.get("version", 1)
 
                 return incident
 
         return None
 
-    def update(self, incident_id: str, updates: dict) -> None:
+    def update(
+        self,
+        incident_id: str,
+        updates: dict,
+        *,
+        expected_version: int
+    ) -> None:
+
+        if (
+            not isinstance(expected_version, int)
+            or isinstance(expected_version, bool)
+            or expected_version < 1
+        ):
+            raise ValueError(
+                "Expected version must be a positive integer."
+            )
 
         if not isinstance(updates, dict):
             raise ValueError("Updates must be a dictionary.")
@@ -172,10 +197,20 @@ class JSONIncidentRepository:
             for incident in incidents:
                 if incident["id"] == incident_id:
 
+                    current_version = incident["version"]
+
+                    if current_version != expected_version:
+                        raise ConcurrentUpdateError(
+                            f"Incident {incident_id} has changed. "
+                            f"Expected version {expected_version}, "
+                            f"but current version is {current_version}."
+                        )
+
                     incident.update(updates)
 
                     self._validate_incidents(incidents)
-                    incident["version"] += 1
+
+                    incident["version"] = current_version + 1
 
                     self._write_incidents(incidents)
                     return
@@ -225,23 +260,23 @@ class JSONIncidentRepository:
             if incident.get("notes") == "":
                 incident["notes"] = []
 
+            # Normalize and validate repository version metadata.
+            if "version" not in incident:
+                incident["version"] = 1
+
+            version = incident["version"]
+
+            if (
+                not isinstance(version, int)
+                or isinstance(version, bool)
+                or version < 1
+            ):
+                raise RepositoryDataError(
+                    f"Incident at index {index} has an invalid 'version' value."
+                )
+
             # Validate required fields.
             for field, expected_type in required_fields.items():
-                # Normalize legacy records without version metadata.
-                if "version" not in incident:
-                    incident["version"] = 1
-
-                # Validate repository version metadata.
-                version = incident["version"]
-
-                if (
-                    not isinstance(version, int)
-                    or isinstance(version, bool)
-                    or version < 1
-                ):
-                    raise RepositoryDataError(
-                        f"Incident at index {index} has an invalid 'version' value."
-                    )
 
                 if field not in incident:
                     raise RepositoryDataError(

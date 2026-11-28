@@ -23,6 +23,7 @@ class Incident:
         self.severity = severity
         self.user = user
         self.ip = ip
+        self.version: int = 1
 
         self.score: int = self.calculate_score()
         self.notes: list[str] = []

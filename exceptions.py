@@ -12,3 +12,7 @@ class NotificationError(Exception):
 
 class RepositoryDataError(Exception):
     """Raised when stored incident data is invalid or corrupted."""
+
+
+class ConcurrentUpdateError(Exception):
+    """Raised when an incident changed after it was retrieved."""

@@ -7,7 +7,7 @@ import os
 import portalocker
 from concurrent.futures import ProcessPoolExecutor
 import pytest
-from exceptions import RepositoryDataError
+from exceptions import ConcurrentUpdateError, RepositoryDataError
 from repos import JSONIncidentRepository
 from concurrent.futures import ThreadPoolExecutor
 
@@ -131,7 +131,8 @@ def test_json_repository_updates_incident(tmp_path, monkeypatch):
 
     repository.update(
         "INC-006",
-        {"status": "Investigating"}
+        {"status": "Investigating"},
+        expected_version=1
     )
 
     result = repository.get_by_id("INC-006")
@@ -161,7 +162,8 @@ def test_json_repository_persists_status_transition(
 
     repository.update(
         incident.id,
-        {"status": incident.status}
+        {"status": incident.status},
+        expected_version=1
     )
 
     loaded = repository.get_by_id("INC-007")
@@ -200,7 +202,8 @@ def test_json_repository_persists_updated_status(tmp_path, monkeypatch):
     # Update its status
     repository.update(
         "INC-007",
-        {"status": "Investigating"}
+        {"status": "Investigating"},
+        expected_version=1
     )
 
     # Create a new repository instance.
@@ -379,7 +382,8 @@ def test_repository_preserves_original_file_when_replace_fails(
         else:
             repository.update(
                 "INC-030",
-                {"status": "Investigating"}
+                {"status": "Investigating"},
+                expected_version=1
             )
 
     saved_content = (tmp_path / "incidents.json").read_text(
@@ -672,7 +676,8 @@ def test_repository_allows_lifecycle_updates(tmp_path, monkeypatch):
             "resolved_by": "analyst1",
             "resolution_notes": "Investigation completed",
             "resolved_at": "2026-11-27 10:30:00"
-        }
+        },
+        expected_version=1
     )
 
     result = repository.get_by_id("INC-100")
@@ -717,7 +722,7 @@ def test_repository_rejects_forbidden_update_fields(
     repository.save(incident)
 
     with pytest.raises(ValueError):
-        repository.update("INC-101", {field: value})
+        repository.update("INC-101", {field: value}, expected_version=1)
 
     result = repository.get_by_id("INC-101")
 
@@ -750,7 +755,11 @@ def test_repository_rejects_invalid_status_updates(
     repository.save(incident)
 
     with pytest.raises(RepositoryDataError):
-        repository.update("INC-102", {"status": status})
+        repository.update(
+            "INC-102",
+            {"status": status},
+            expected_version=1
+        )
 
     result = repository.get_by_id("INC-102")
 
@@ -766,7 +775,11 @@ def test_repository_raises_for_missing_incident_update(
     monkeypatch.chdir(tmp_path)
 
     with pytest.raises(ValueError, match="not found"):
-        repository.update("INC-999", {"status": "Investigating"})
+        repository.update(
+            "INC-999",
+            {"status": "Investigating"},
+            expected_version=1
+        )
 
 
 def test_repository_rejects_empty_updates(
@@ -786,7 +799,7 @@ def test_repository_rejects_empty_updates(
     repository.save(incident)
 
     with pytest.raises(ValueError, match="empty"):
-        repository.update("INC-103", {})
+        repository.update("INC-103", {}, expected_version=1)
 
 
 def test_json_repository_rejects_duplicate_incident_id(
@@ -870,12 +883,14 @@ def test_repository_increments_version_after_updates(
 
     repository.update(
         "INC-201",
-        {"status": "Investigating"}
+        {"status": "Investigating"},
+        expected_version=1
     )
 
     repository.update(
         "INC-201",
-        {"status": "Resolved"}
+        {"status": "Resolved"},
+        expected_version=2
     )
 
     saved_data = repository.load()
@@ -903,7 +918,8 @@ def test_repository_preserves_version_after_failed_update(
     with pytest.raises(RepositoryDataError):
         repository.update(
             "INC-202",
-            {"status": "Unknown"}
+            {"status": "Unknown"},
+            expected_version=1
         )
 
     assert repository.load()[0]["version"] == 1
@@ -979,3 +995,54 @@ def test_repository_rejects_invalid_versions(
 
     with pytest.raises(RepositoryDataError):
         repository.load()
+
+
+
+def test_repository_rejects_stale_updates(
+    tmp_path,
+    monkeypatch
+):
+    repository = JSONIncidentRepository()
+    monkeypatch.chdir(tmp_path)
+
+    incident = Incident(
+        "INC-203",
+        "2026-11-28 12:00:00",
+        "WARNING",
+        "admin",
+        "192.168.1.20"
+    )
+
+    repository.save(incident)
+
+    # Two separate readers retrieve the same version.
+    first_snapshot = repository.get_by_id("INC-203")
+    stale_snapshot = repository.get_by_id("INC-203")
+
+    assert first_snapshot is not None
+    assert stale_snapshot is not None
+    assert first_snapshot.version == 1
+    assert stale_snapshot.version == 1
+
+    # The first reader successfully updates version 1.
+    repository.update(
+        "INC-203",
+        {"status": "Investigating"},
+        expected_version=first_snapshot.version
+    )
+
+    # The second reader still expects version 1.
+    # Its update must be rejected.
+    with pytest.raises(ConcurrentUpdateError):
+        repository.update(
+            "INC-203",
+            {"status": "Resolved"},
+            expected_version=stale_snapshot.version
+        )
+
+    # Confirm the rejected update did not overwrite persisted data.
+    persisted = repository.get_by_id("INC-203")
+
+    assert persisted is not None
+    assert persisted.status == "Investigating"
+    assert persisted.version == 2
