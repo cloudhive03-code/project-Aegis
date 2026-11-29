@@ -20,3 +20,7 @@ class ConcurrentUpdateError(Exception):
 
 class EvidenceVaultError(Exception):
     """Raised when the evidence vault cannot be initialized or accessed."""
+
+
+class EvidenceRegistryError(Exception):
+    """Raised when evidence registry operations fail."""
