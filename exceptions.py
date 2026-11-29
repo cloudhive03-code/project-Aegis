@@ -16,3 +16,7 @@ class RepositoryDataError(Exception):
 
 class ConcurrentUpdateError(Exception):
     """Raised when an incident changed after it was retrieved."""
+
+
+class EvidenceVaultError(Exception):
+    """Raised when the evidence vault cannot be initialized or accessed."""
