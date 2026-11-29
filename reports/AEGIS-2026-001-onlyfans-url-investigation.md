@@ -290,6 +290,20 @@ However, the investigation did not establish:
 -   Whether the page behaves differently for authenticated users.
 -   Whether malicious behaviour could occur under conditions not tested.
 
+### 6.1 Verdict and confidence assessment
+
+**Verdict:** No confirmed malicious indicators observed.
+
+**Confidence:** Moderate.
+
+**Justification:**
+
+The assessment is supported by multiple observations from VirusTotal, Browserling and direct DNS queries. The available evidence did not establish malicious redirects, malware delivery or external payment diversion within the tested scope.
+
+Confidence remains moderate because dynamic inspection was incomplete. The Subscribe button's destination and behaviour were not verified, authenticated behaviour was not examined, and the identity and intentions of the account operator remain unknown.
+
+The verdict must not be interpreted as proof that the profile or its associated content is safe.
+
 ## 7. Solution and recommended action
 
 **Current disposition:** No confirmed malicious indicators observed.
@@ -358,3 +372,14 @@ coverage.
 
 **Case status:** Preliminary assessment completed; retain for reference
 and reopen if new indicators emerge.
+
+## 11. References and supporting evidence
+
+| Reference | Source | Purpose |
+|---|---|---|
+| REF-001 | VirusTotal URL analysis, 16 November 2026 | URL reputation, HTTP observations and resource relationships |
+| REF-002 | Browserling remote browser session | Visual observation of the subscription page |
+| REF-003 | PowerShell DNS query outputs, 29 November 2026 | Reverse and forward DNS verification |
+
+**Evidence preservation note:** Original screenshots, scan records and command outputs should be retained separately where available. This report summarises the observations and does not replace original evidence.
+\ No newline at end of file
