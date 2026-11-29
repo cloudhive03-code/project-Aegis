@@ -24,3 +24,7 @@ class EvidenceVaultError(Exception):
 
 class EvidenceRegistryError(Exception):
     """Raised when evidence registry operations fail."""
+
+
+class EvidenceCustodyError(Exception):
+    """Raised when evidence custody operations fail."""
