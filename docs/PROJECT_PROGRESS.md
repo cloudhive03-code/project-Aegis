@@ -121,7 +121,7 @@ A local hash chain provides tamper evidence, not absolute tamper prevention. Str
 
 ## 7. Remote Checkpoint Protocol
 
-**Status: Local simulator implemented; security review ongoing**
+**Status: Local simulator implemented; input-isolation review complete; broader security review ongoing**
 
 The remote checkpoint system is intended to preserve an independently held record of the local audit-chain position.
 
@@ -144,26 +144,33 @@ The current implementation is an in-memory Python simulator.
 
 It is not yet an independently hosted trust service and does not provide production cloud persistence, production authentication, or a deployed API.
 
-The simulator's dictionary-based interface will remain in place during the current development phase. Callers must not mutate a submission while it is being processed.
+The simulator retains its dictionary-based interface. Callers must not mutate a submission while `submit_checkpoint()` is executing.
 
-The future production API is expected to accept bounded serialized JSON bytes and parse requests server-side.
+Structural validation occurs before the private deep copy. Consequently, concurrent mutation of the caller-owned dictionary during validation and copying is not guaranteed to produce an atomic snapshot. After the copy succeeds, subsequent processing uses the private copy.
+
+The future production API is expected to accept bounded serialized JSON bytes and parse requests server-side, establishing a more controlled input boundary.
+
+The simulator's input-isolation review is complete. This does not establish that the entire remote checkpoint protocol has passed security review or that the simulator provides an independent trust boundary.
 
 ### Focused test evidence
 
-Latest reported focused test run:
+Latest focused test run:
 
 | Measure | Result |
 |---|---:|
 | Focused tests passed | 102 |
 | Statements | 197 |
 | Missed statements | 0 |
-| Statement coverage | 100% |
+| Previously measured statement coverage | 100% |
+| Latest focused test duration | 1.54 seconds |
 
 Concurrency tests cover competing submissions, identical concurrent submissions, and checkpoint reads during submission.
 
-**Full-suite verification remains pending.**
+### Full-project test evidence
 
-The previously confirmed full-suite result was 432 passing tests before the latest remote concurrency tests were added. A fresh full-suite run is required before claiming the current complete project test result.
+**Latest full-suite result: 434 passed in 20.41 seconds.**
+
+No test failures were reported in this run.
 
 ## 8. Current Development Status
 
@@ -178,10 +185,10 @@ The previously confirmed full-suite result was 432 passing tests before the late
 | Evidence metadata registry | Publicly committed |
 | Chain-of-custody ledger | Publicly committed |
 | Quarantine registry and audit controls | In progress |
-| Remote checkpoint simulator | Implemented locally; under review |
+| Remote checkpoint simulator | Implemented locally; input-isolation review complete; broader security review ongoing |
 | Independent cloud trust service | Planned |
 | Production remote API | Planned |
-| Full-suite verification after latest concurrency tests | Pending |
+| Full Aegis test suite | 434 tests passed in latest run |
 
 ## 9. Engineering Principles
 
@@ -212,14 +219,13 @@ A feature is not considered complete merely because implementation has finished.
 
 ## 11. Next Engineering Priorities
 
-1. Complete the remote checkpoint input-isolation review.
-2. Finish the remaining remote checkpoint security review.
-3. Run the full Aegis test suite after the latest concurrency tests.
-4. Reconcile README testing metrics with fresh test results.
-5. Continue testing quarantine transaction recovery and failure handling.
-6. Develop the evidence collector and its source-to-vault integrity workflow.
-7. Define production remote API authentication, durable storage, transaction, signing-key, and recovery requirements.
-8. Publish each verified milestone through focused Git commits.
+1. Continue the remaining remote checkpoint security review.
+2. Reconcile README testing metrics with the latest 434-test result.
+3. Continue testing quarantine transaction recovery and failure handling.
+4. Develop the evidence collector and its source-to-vault integrity workflow.
+5. Define production remote API authentication, durable storage, transaction, signing-key, and recovery requirements.
+6. Review the overall evidence collection and quarantine workflow for failure recovery and trust-boundary weaknesses.
+7. Publish each verified milestone through focused Git commits.
 
 ## 12. Report Scope and Accuracy
 
