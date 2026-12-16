@@ -510,6 +510,26 @@ def test_record_event_appends_chained_events(registry):
     assert records[1]["previous_hash"] == records[0]["event_hash"]
     assert ledger.verify_chain() is True
 
+def test_record_event_rejects_duplicate_event_id(registry):
+    register_test_evidence(registry)
+
+    ledger = EvidenceCustodyLedger(registry)
+    event = make_custody_event()
+
+    ledger.record_event(event)
+
+    with pytest.raises(
+        EvidenceCustodyError,
+        match="Custody event ID already exists",
+    ):
+        ledger.record_event(event)
+
+    records = ledger._read_records()
+
+    assert len(records) == 1
+    assert records[0]["event_id"] == str(event.event_id)
+    assert ledger.verify_chain() is True
+
 def test_record_event_wraps_write_os_error(registry, monkeypatch):
     register_test_evidence(registry)
 
@@ -714,3 +734,88 @@ def test_serialize_custody_event_wraps_serialization_error(monkeypatch):
         match="Could not serialize custody event",
     ):
         _serialize_custody_event(event)
+
+@pytest.mark.parametrize(
+    "read_operation",
+    ["verify_chain", "get_events"],
+)
+def test_read_operations_wrap_lock_exception(
+    registry,
+    monkeypatch,
+    read_operation,
+):
+    ledger = EvidenceCustodyLedger(registry)
+
+    def fail_lock(*args, **kwargs):
+        raise portalocker.exceptions.LockException(
+            "Simulated read lock failure"
+        )
+
+    monkeypatch.setattr(
+        "custody.portalocker.Lock",
+        fail_lock,
+    )
+
+    with pytest.raises(
+        EvidenceCustodyError,
+        match="Could not acquire custody ledger lock",
+    ):
+        getattr(ledger, read_operation)()
+
+
+def test_concurrent_custody_reads_and_writes(registry):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from time import sleep
+
+    register_test_evidence(registry)
+
+    ledger = EvidenceCustodyLedger(registry)
+
+    writer_count = 20
+    reader_count = 3
+    start_barrier = Barrier(reader_count + 1)
+
+    def write_events():
+        start_barrier.wait()
+
+        for _ in range(writer_count):
+            ledger.record_event(make_custody_event())
+            sleep(0.001)
+
+    def read_events():
+        start_barrier.wait()
+
+        previous_count = 0
+
+        for _ in range(40):
+            events = ledger.get_events()
+
+            assert previous_count <= len(events)
+            assert len(events) <= writer_count
+            assert ledger.verify_chain() is True
+
+            previous_count = len(events)
+
+        return previous_count
+
+    with ThreadPoolExecutor(
+        max_workers=reader_count + 1
+    ) as executor:
+        writer = executor.submit(write_events)
+
+        readers = [
+            executor.submit(read_events)
+            for _ in range(reader_count)
+        ]
+
+        writer.result()
+
+        for reader in readers:
+            assert reader.result() <= writer_count
+
+    final_events = ledger.get_events()
+
+    assert len(final_events) == writer_count
+    assert len({event.event_id for event in final_events}) == writer_count
+    assert ledger.verify_chain() is True

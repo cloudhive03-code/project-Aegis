@@ -32,6 +32,16 @@ def test_initialize_evidence_vault_is_idempotent(tmp_path):
     for directory_name in VAULT_DIRECTORIES:
         assert (vault_path / directory_name).is_dir()
 
+def test_initialize_evidence_vault_creates_quarantine_objects_directory(
+    tmp_path,
+):
+    vault_path = tmp_path / "evidence-vault"
+
+    initialize_evidence_vault(vault_path)
+
+    quarantine_objects = vault_path / "quarantine" / "objects"
+
+    assert quarantine_objects.is_dir()
 
 def test_initialize_evidence_vault_uses_custom_path(tmp_path):
     custom_path = tmp_path / "custom-location"
@@ -85,3 +95,37 @@ def test_initialize_evidence_vault_rejects_path_inside_repository(
         initialize_evidence_vault(unsafe_path)
 
     assert not unsafe_path.exists()
+
+def test_initialize_evidence_vault_wraps_path_resolution_error(
+    tmp_path,
+    monkeypatch,
+):
+    import evidence_vault
+
+    vault_path = tmp_path / "evidence-vault"
+
+    def fail_resolve(self, *args, **kwargs):
+        raise OSError("Simulated path resolution failure")
+
+    monkeypatch.setattr(
+        Path,
+        "resolve",
+        fail_resolve,
+    )
+
+    with pytest.raises(
+        EvidenceVaultError,
+        match="Simulated path resolution failure",
+    ):
+        evidence_vault.initialize_evidence_vault(vault_path)
+
+def test_initialize_evidence_vault_creates_acquisition_directory(
+    tmp_path,
+):
+    vault_path = tmp_path / "evidence-vault"
+
+    initialize_evidence_vault(vault_path)
+
+    acquisition_path = vault_path / "acquisition"
+
+    assert acquisition_path.is_dir()

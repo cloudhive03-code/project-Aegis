@@ -304,12 +304,38 @@ class EvidenceCustodyLedger:
 
         return records
 
+    def _read_verified_records(self) -> list[dict]:
+        """Read and verify custody records under the shared ledger lock."""
+
+        try:
+            with _CUSTODY_THREAD_LOCK:
+                with portalocker.Lock(
+                    str(self.lock_path),
+                    mode="a",
+                    timeout=5,
+                ):
+                    records = self._read_records()
+                    self._verify_records(records)
+
+                    return records
+
+        except EvidenceCustodyError:
+            raise
+
+        except (
+            portalocker.exceptions.LockException,
+            OSError,
+        ) as exc:
+            raise EvidenceCustodyError(
+                f"Could not acquire custody ledger lock: {exc}"
+            ) from exc
+
     def verify_chain(self) -> bool:
         """Verify the integrity and sequence of the custody ledger."""
 
-        records = self._read_records()
+        self._read_verified_records()
 
-        return self._verify_records(records)
+        return True
 
     def _verify_records(self, records: list[dict]) -> bool:
         """Verify an already-read sequence of custody records."""
@@ -386,6 +412,14 @@ class EvidenceCustodyLedger:
 
                     self._verify_records(records)
 
+                    if any(
+                        record["event_id"] == str(event.event_id)
+                        for record in records
+                    ):
+                        raise EvidenceCustodyError(
+                            f"Custody event ID already exists: {event.event_id}"
+                        )
+
                     previous_hash = (
                         records[-1]["event_hash"]
                         if records
@@ -443,9 +477,7 @@ class EvidenceCustodyLedger:
                     "Evidence ID must be a non-empty string."
                 )
 
-        records = self._read_records()
-
-        self._verify_records(records)
+        records = self._read_verified_records()
 
         events = [
             _event_from_record(record)

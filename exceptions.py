@@ -28,3 +28,23 @@ class EvidenceRegistryError(Exception):
 
 class EvidenceCustodyError(Exception):
     """Raised when evidence custody operations fail."""
+
+
+class EvidenceIntegrityError(Exception):
+    """Raised when evidence integrity operations fail."""
+
+
+class QuarantineRegistryError(Exception):
+    """Raised when quarantine registry operations fail."""
+
+
+class EvidenceAcquisitionError(Exception):
+    """Raised when an evidence acquisition request is invalid."""
+
+
+class AcquisitionJournalError(Exception):
+    """Raised when acquisition journal operations fail."""
+
+
+class AcquisitionManifestError(Exception):
+    """Raised when acquisition manifest operations fail."""

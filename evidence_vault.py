@@ -11,6 +11,9 @@ VAULT_DIRECTORIES = (
     "metadata",
     "custody",
     "manifests",
+    "quarantine",
+    "quarantine/objects",
+    "acquisition",
 )
 
 
@@ -60,7 +63,7 @@ def initialize_evidence_vault(
     except OSError as exc:
         raise EvidenceVaultError(
             f"Failed to initialize evidence vault at "
-            f"{resolved_vault_path}: {exc}"
+            f"{vault_path}: {exc}"
         ) from exc
 
     return resolved_vault_path

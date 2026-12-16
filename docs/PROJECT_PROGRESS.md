@@ -1,6 +1,6 @@
 # Project Aegis: Engineering Progress Report
 
-**Report date:** 2 December 2026
+**Report date:** 16 December 2026
 **Project status:** Active development
 **Repository:** https://github.com/cloudhive03-code/project-Aegis
 
@@ -8,13 +8,17 @@
 
 ## 1. Executive Summary
 
-Project Aegis is a modular Python-based cybersecurity engineering project designed to support security incident management, investigation, evidence preservation, integrity verification, and defensive security operations.
+Project Aegis is an independent Python cybersecurity engineering project focused on security incident management, evidence acquisition, integrity verification, chain of custody, quarantine handling and defensive security engineering.
 
-The project began with log processing and incident management. It has progressively developed into a broader security platform with stronger persistence controls, concurrency handling, investigation reporting, evidence management, and a remote checkpoint protocol.
+The project began with security log processing and incident management. Its architecture has progressively expanded to include stronger persistence controls, concurrency handling, investigation reporting and an evidence-management workflow.
 
-A central engineering objective is to build the system using secure software development practices, clear architecture, automated testing, and documented design decisions.
+Current evidence-management components include an evidence vault, metadata registry, SHA-256 integrity checks, acquisition service, custody ledger, quarantine controls and an acquisition journal.
 
-This report records the development journey, verified achievements, ongoing work, limitations, and future priorities.
+A local remote-checkpoint simulator explores signed checkpoint submissions and receipt verification.
+
+The central engineering objectives are secure software development, clear separation of responsibilities, explicit validation, failure-aware persistence, automated testing and honest documentation of security limitations.
+
+This report distinguishes previously published milestones from implementation work that remains local and uncommitted.
 
 ## 2. Core Incident Management
 
@@ -24,13 +28,25 @@ The initial Aegis architecture introduced separate components for:
 
 - Security log parsing.
 - Incident creation and identification.
-- Threat intelligence checks.
+- Threat-intelligence checks.
 - Risk assessment and escalation.
 - Incident persistence.
 - Incident lifecycle management.
 - Notification and audit functionality.
 
 The architecture separates application responsibilities into focused modules to improve maintainability and testability.
+
+Incident severity and recommended actions are:
+
+| Severity | Score | Recommended action |
+|---|---:|---|
+| CRITICAL | 10 | Escalate |
+| WARNING | 5 | Investigate |
+| INFO | 1 | Monitor |
+
+The incident lifecycle is:
+
+`Open → Investigating → Resolved`
 
 ## 3. Persistence and Repository Hardening
 
@@ -50,7 +66,7 @@ Engineering milestones include:
 - Repository version tracking.
 - Optimistic concurrency control for incident updates.
 
-These improvements address data integrity, concurrent access, validation, and failure handling.
+These improvements address data integrity, concurrent access, validation and failure handling.
 
 Selected implementation history:
 
@@ -68,111 +84,232 @@ A reusable investigation-reporting system was introduced to support structured d
 
 An example URL investigation report was also committed.
 
-This work demonstrates the connection between technical investigation, structured findings, and repeatable reporting.
+This work demonstrates the connection between technical investigation, structured findings and repeatable reporting.
 
 Commits:
 
 - Investigation report: https://github.com/cloudhive03-code/project-Aegis/commit/2d7eca4926cba4654040408410fe752ad514ff5d
 - Reusable reporting system: https://github.com/cloudhive03-code/project-Aegis/commit/7d480e80ef072b2816f1117d3eb85f477c77b26f
 
-## 5. Evidence Vault Foundation
+## 5. Evidence Vault and Chain of Custody
 
-**Status: Publicly committed foundation**
+**Status: Foundation publicly committed; further implementation in local development**
 
-The evidence-management architecture introduces separate responsibilities for:
+The evidence-management architecture separates responsibilities for:
 
-- Default evidence-vault path resolution.
-- Vault initialization.
+- Evidence-vault path resolution and initialization.
 - Evidence metadata registration.
+- Evidence object storage.
+- SHA-256 integrity calculation and comparison.
 - Chain-of-custody recording.
 
-The vault is designed to preserve collected evidence and maintain traceable records of its handling.
+The default evidence vault is located outside the source repository under the user's local application-data directory.
 
-Commits:
+The evidence registry maintains metadata including the evidence identifier, filename, stored path, SHA-256 hash, collection timestamp, source, collector and description.
+
+The custody ledger records events such as:
+
+- `COLLECTED`
+- `TRANSFERRED`
+- `ACCESSED`
+- `ANALYZED`
+- `RETURNED`
+- `DISPOSED`
+
+Custody events are hash-linked and can be checked using chain verification.
+
+Selected published milestones:
 
 - Evidence path resolver: https://github.com/cloudhive03-code/project-Aegis/commit/07d839b90cbad5d27e2ef8d893b80e1befcb8d0c
 - Vault initialization: https://github.com/cloudhive03-code/project-Aegis/commit/43126a93f3187abeecec4874bfe562a25d576a34
 - Metadata registry: https://github.com/cloudhive03-code/project-Aegis/commit/834bf3cadf3600e4b61518e6ce871e5752ace6f3
 - Chain of custody: https://github.com/cloudhive03-code/project-Aegis/commit/9a7321d1b31692c491097c2577b594a51b36fc49
 
-## 6. Evidence Integrity and Quarantine
+The hash chain helps detect modifications to recorded history. It does not independently authenticate actors or prevent a sufficiently privileged host administrator from modifying local storage and software.
 
-**Status: In progress**
+## 6. Evidence Integrity and Acquisition
 
-The evidence-integrity design establishes the following workflow:
+**Status: Acquisition service implemented locally; further review and hardening ongoing**
 
-1. Calculate SHA-256 when evidence is first collected.
-2. Copy the evidence into the vault.
-3. Calculate SHA-256 again after copying.
-4. Compare both fingerprints.
-5. Quarantine the copied object if the fingerprints differ.
-6. Preserve the original evidence.
-7. Verify stored evidence again before analysis.
+The evidence-acquisition workflow is coordinated by `EvidenceAcquisitionService`.
 
-Quarantined evidence must not automatically become trusted.
+Its dependencies include:
 
-Release requires an authorized investigator's explicit decision and a fresh SHA-256 verification.
+- Evidence registry.
+- Quarantine registry.
+- Custody ledger.
+- Acquisition journal.
+- Acquisition manifest store.
 
-The original integrity mismatch, fingerprints, reviewer, decision, timestamp, and release verification fingerprint must remain preserved.
+These components must share the same evidence vault, and the custody ledger must use the same evidence registry instance supplied to the acquisition service.
 
-The quarantine registry and audit ledger are being developed with immutable record fields, append-only review history, hash-linked events, and coordinated transaction handling.
+The acquisition workflow includes:
 
-A local hash chain provides tamper evidence, not absolute tamper prevention. Stronger protection requires an independent trust anchor.
+1. Validate the acquisition request.
+2. Calculate the source file's SHA-256 hash.
+3. Create the evidence object directory.
+4. Copy the source into the evidence vault.
+5. Verify source stability and compare integrity hashes.
+6. Register successfully acquired evidence and record its custody event, or quarantine an integrity mismatch.
+7. Verify resulting records and persistence state.
+8. Record the final acquisition outcome.
 
-## 7. Remote Checkpoint Protocol
+The service returns an immutable `EvidenceAcquisitionResult` with one of three outcomes:
 
-**Status: Local simulator implemented; input-isolation review complete; broader security review ongoing**
+| Outcome | Meaning |
+|---|---|
+| `ACQUIRED` | Acquisition completed and the original and stored SHA-256 values match. |
+| `QUARANTINED` | An integrity mismatch was detected and the quarantined object was registered and verified. |
+| `INCOMPLETE` | The operation did not reach a verified terminal outcome and may require reconciliation. |
 
-The remote checkpoint system is intended to preserve an independently held record of the local audit-chain position.
+An incomplete operation must not be treated as successful acquisition. Partial progress is preserved and recorded so that uncertain operations are not silently discarded or blindly repeated.
+
+SHA-256 comparison establishes whether the compared file contents match. It does not, by itself, establish source authenticity or prove that the acquisition environment was trustworthy.
+
+## 7. Quarantine and Audit Controls
+
+**Status: Registry, audit and transaction components implemented locally; continued review required**
+
+The quarantine workflow preserves copied evidence when an integrity mismatch is detected.
+
+The quarantine components maintain:
+
+- Original and stored SHA-256 values.
+- Quarantined object location.
+- Quarantine reason and timestamp.
+- Integrity result.
+- Review history.
+- Hash-linked audit events.
+- Checkpoint information for audit-history validation.
+
+The implemented review lifecycle is:
+
+`PENDING_REVIEW → UNDER_REVIEW → RETAINED`
+
+Supported review actions:
+
+- `START_REVIEW`
+- `RETAIN`
+
+The current implementation does not provide a `RELEASED` status or a complete evidence-release workflow. Quarantined evidence must not be represented as releasable through an implemented release mechanism.
+
+Transaction coordination helps manage related quarantine operations and detect inconsistent records. However, coordinating multiple file and registry writes does not make them a single atomic transaction. Failure handling and reconciliation therefore remain important engineering concerns.
+
+A local hash chain provides tamper evidence, not absolute tamper prevention. Independent trust infrastructure would be needed for stronger protection against compromise of the local host.
+
+## 8. Acquisition Journal and Recovery-State Validation
+
+**Status: Journal implemented locally; service-level recovery execution outstanding**
+
+`AcquisitionJournal` maintains an append-only acquisition event history.
+
+The journal records operation progress and validates event sequences and operation-state transitions.
+
+Its mechanisms include:
+
+- JSON Lines event records.
+- Event hash chaining.
+- Checkpoint validation.
+- A derived snapshot.
+- Strict JSON parsing, including duplicate-key and invalid numeric-constant rejection.
+- File locking.
+- Atomic checkpoint updates.
+- Operation-history validation.
+
+Recorded event types cover acquisition progress, stage completion, failures, interruptions, resumption, terminal outcomes and reconciliation requirements.
+
+The journal supports recording recovery decisions:
+
+- `RESUME`
+- `RECONCILE`
+- `KEEP_BLOCKED`
+
+These decisions are validated against the operation history. Recovery inspection and decision recording do not automatically execute the underlying recovery operation.
+
+**Implementation boundary:** A complete service-level recovery mechanism that resumes interrupted acquisition operations or performs reconciliation has not yet been implemented. The acquisition service must not treat a journaled recovery decision as proof that recovery has successfully occurred.
+
+The journal is a record and validation mechanism, not an independent authentication or authorisation system. Recording an actor identifier does not, by itself, authenticate that actor or establish their permissions.
+
+## 9. Remote Checkpoint Protocol
+
+**Status: Local simulator implemented; broader security review ongoing**
+
+The remote checkpoint system explores preserving an independently held record of the local audit-chain position.
 
 The design assumes that the Windows host may be fully compromised, including administrator-level compromise.
 
-Key design decisions:
+Key design decisions include:
 
-- Use an independent cloud-hosted trust service in the future.
+- Use an independently operated cloud trust service in a future implementation.
 - Keep the protocol provider-neutral before selecting a cloud provider.
 - Submit hash-chain metadata rather than complete audit snapshots.
 - Use idempotent submissions.
 - Reject reuse of a submission identifier with changed content.
 - Reject stale or conflicting checkpoint submissions.
 - Sign receipts using Ed25519.
-- Query the authoritative latest checkpoint independently to detect stale receipt replay.
+- Query the latest checkpoint to help detect stale receipt replay.
 
 ### Current implementation limitations
 
 The current implementation is an in-memory Python simulator.
 
-It is not yet an independently hosted trust service and does not provide production cloud persistence, production authentication, or a deployed API.
+It is not an independently hosted trust service and does not provide production cloud persistence, production authentication or a deployed API.
 
-The simulator retains its dictionary-based interface. Callers must not mutate a submission while `submit_checkpoint()` is executing.
+The simulator accepts Python data structures rather than bounded serialized request bytes. Input validation and copying provide useful isolation, but concurrent mutation of caller-owned input during validation and copying is not guaranteed to produce an atomic snapshot.
 
-Structural validation occurs before the private deep copy. Consequently, concurrent mutation of the caller-owned dictionary during validation and copying is not guaranteed to produce an atomic snapshot. After the copy succeeds, subsequent processing uses the private copy.
+A future production API should accept bounded serialized JSON bytes and parse requests server-side, establishing a more controlled input boundary.
 
-The future production API is expected to accept bounded serialized JSON bytes and parse requests server-side, establishing a more controlled input boundary.
+The simulator's implementation and tests do not establish that the entire protocol has passed security review or that it provides an independent trust boundary.
 
-The simulator's input-isolation review is complete. This does not establish that the entire remote checkpoint protocol has passed security review or that the simulator provides an independent trust boundary.
+The implementation includes:
 
-### Focused test evidence
+- Submission structure and size validation.
+- Sequence-number validation.
+- Event-count limits.
+- Idempotency and submission consistency checks.
+- Public-key retrieval.
+- Signed receipt verification using Ed25519.
 
-Latest focused test run:
+Current validation limits:
+
+| Limit | Value |
+|---|---:|
+| Events per submission | 1,000 |
+| Maximum request size | 128 KiB |
+| Maximum sequence number | 2⁶⁴ − 1 |
+
+## 10. Technology Stack and Testing
+
+**Development environment:**
+
+| Technology | Version or purpose |
+|---|---|
+| Python | 3.14.3 |
+| pytest | 9.2.0 |
+| coverage.py | 7.17.5 |
+| portalocker | File locking |
+| cryptography | Cryptographic operations, including Ed25519 |
+| JSON / JSON Lines | Structured persistence and event records |
+| Git and GitHub | Version control and documentation |
+
+Dependencies are listed in `requirements.txt`.
+
+### Latest verified full-project test checkpoint
+
+**16 December 2026**
 
 | Measure | Result |
 |---|---:|
-| Focused tests passed | 102 |
-| Statements | 197 |
-| Missed statements | 0 |
-| Previously measured statement coverage | 100% |
-| Latest focused test duration | 1.54 seconds |
+| Tests passed | 735 |
+| Tests skipped | 1 |
+| Test failures | 0 |
+| Test duration | 31.37 seconds |
 
-Concurrency tests cover competing submissions, identical concurrent submissions, and checkpoint reads during submission.
+These figures represent a local full-suite test run.
 
-### Full-project test evidence
+Coverage percentages are not reported here because a matching current coverage result has not been verified.
 
-**Latest full-suite result: 434 passed in 20.41 seconds.**
-
-No test failures were reported in this run.
-
-## 8. Current Development Status
+## 11. Current Development Status
 
 | Workstream | Status |
 |---|---|
@@ -181,29 +318,34 @@ No test failures were reported in this run.
 | Cross-process locking | Publicly committed |
 | Repository concurrency controls | Publicly committed |
 | Investigation reporting | Publicly committed |
-| Evidence vault foundation | Publicly committed |
-| Evidence metadata registry | Publicly committed |
-| Chain-of-custody ledger | Publicly committed |
-| Quarantine registry and audit controls | In progress |
-| Remote checkpoint simulator | Implemented locally; input-isolation review complete; broader security review ongoing |
+| Evidence vault foundation | Foundation publicly committed; further work local |
+| Evidence metadata registry | Implemented; further review ongoing |
+| SHA-256 integrity verification | Implemented locally |
+| Evidence acquisition service | Implemented locally; failure handling and reconciliation-state recording tested |
+| Chain-of-custody ledger | Foundation publicly committed; further work local |
+| Quarantine registry and audit controls | Implemented locally; further review ongoing |
+| Acquisition journal | Implemented locally; service-level recovery outstanding |
+| Remote checkpoint simulator | Implemented locally; broader security review ongoing |
 | Independent cloud trust service | Planned |
 | Production remote API | Planned |
-| Full Aegis test suite | 434 tests passed in latest run |
+| Full Aegis test suite | 735 passed, 1 skipped in the 16 December 2026 verified run |
 
-## 9. Engineering Principles
+**Publication status:** The acquisition, quarantine, journal and remote-checkpoint implementation work described in this report has not yet been committed and pushed as a complete milestone. The report distinguishes this local development from previously published work.
+
+## 12. Engineering Principles
 
 Project Aegis follows these working principles:
 
 1. Define security objectives and threat assumptions before implementation.
-2. Separate application logic, persistence, cryptographic operations, and external I/O.
+2. Separate application logic, persistence, cryptographic operations and external I/O.
 3. Validate untrusted input before processing.
 4. Preserve evidence and audit history when failures occur.
-5. Test normal behaviour, boundary conditions, adversarial inputs, concurrency, and failure paths.
+5. Test normal behaviour, boundary conditions, adversarial inputs, concurrency and failure paths.
 6. Document security limitations honestly.
 7. Review implementation changes before committing.
-8. Keep credentials, raw evidence, personal information, and sensitive investigation artefacts out of the public repository.
+8. Keep credentials, raw evidence, personal information and sensitive investigation artefacts out of the public repository.
 
-## 10. Engineering Checkpoint Workflow
+## 13. Engineering Checkpoint Workflow
 
 Each significant development milestone follows:
 
@@ -212,30 +354,33 @@ Each significant development milestone follows:
 3. **Source:** Investigate the cause and supporting evidence.
 4. **Selection:** Compare approaches and record the chosen design.
 5. **Solution:** Implement a focused change.
-6. **Simulation:** Test normal, boundary, adversarial, and failure behaviour.
-7. **Success:** Record verified outcomes, limitations, documentation, and the Git checkpoint.
+6. **Simulation:** Test normal, boundary, adversarial and failure behaviour.
+7. **Success:** Record verified outcomes, limitations, documentation and the Git checkpoint.
 
 A feature is not considered complete merely because implementation has finished. Verification evidence is required.
 
-## 11. Next Engineering Priorities
+## 14. Next Engineering Priorities
 
-1. Continue the remaining remote checkpoint security review.
-2. Reconcile README testing metrics with the latest 434-test result.
-3. Continue testing quarantine transaction recovery and failure handling.
-4. Develop the evidence collector and its source-to-vault integrity workflow.
-5. Define production remote API authentication, durable storage, transaction, signing-key, and recovery requirements.
-6. Review the overall evidence collection and quarantine workflow for failure recovery and trust-boundary weaknesses.
-7. Publish each verified milestone through focused Git commits.
+1. Complete final documentation and architecture review.
+2. Prepare reproducible demonstrations and portfolio screenshots.
+3. Verify repository hygiene and release contents.
+4. Publish the completed local implementation milestone.
 
-## 12. Report Scope and Accuracy
+Future engineering work includes service-level recovery,
+independent remote checkpoint infrastructure and expanded
+detection engineering.
 
-This report combines public GitHub commit history available on 2 December 2026 with the latest development and test results reported during the ongoing engineering sessions.
+## 15. Report Scope and Accuracy
 
-Publicly committed work is linked where possible. Local development not yet confirmed in the public repository is labelled as ongoing or under review.
+This report combines previously published GitHub milestones with local development and test results verified during the ongoing engineering sessions.
 
-Test results are scoped to their reported component and execution. Focused test coverage must not be represented as full-project coverage.
+Publicly committed work is linked where possible. Local implementation that has not yet been published is explicitly identified.
 
-This is a living engineering progress report. It will be updated as new milestones are implemented, verified, documented, and approved for publication.
+Test results are scoped to their reported execution. Focused test coverage must not be represented as full-project coverage.
+
+Planned capabilities are distinguished from implemented functionality. In particular, service-level acquisition recovery, evidence release, an independently operated checkpoint service and SIEM integration remain future development work.
+
+This is a living engineering progress report. It will be updated as milestones are implemented, verified, documented and approved for publication.
 
 ---
 

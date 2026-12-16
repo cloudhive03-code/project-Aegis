@@ -20,11 +20,28 @@
 | Confidence | Not yet assessed |
 | Classification | [Internal / Confidential / Public / Other] |
 
-**Date rules:**
+**Case status definitions:**
+- Open: Investigation formally initiated.
+- In progress: Investigation activities are ongoing.
+- Preliminary assessment completed: An initial assessment exists,
+  but further work may remain.
+- Completed: Investigation objectives and reporting activities
+  are complete.
+- Closed: Formal administrative closure has been authorised
+  and recorded.
+
+Completion does not automatically mean formal closure.
+
+**Date and timestamp rules:**
 - Date opened is the date the investigation was formally initiated.
 - Last updated changes whenever a substantive report update is made.
 - Use ISO 8601 dates (`YYYY-MM-DD`).
-- Record precise timestamps in UTC where relevant.
+- Preserve source-provided timestamps and their original timezone offsets.
+- Distinguish event time from collection or recording time.
+- If the source timezone is unknown, record it as unknown; never assume UTC.
+- Record Aegis-generated timestamps in UTC (`Z`).
+- Where a UTC conversion is useful, preserve the original timestamp
+  alongside the converted value.
 
 ## 2. Situation
 
@@ -61,7 +78,7 @@ Do not treat an allegation as an established fact.
 
 Maintain a unique Evidence ID for every collected evidence item.
 
-| Evidence ID | Description | Source | Collection time (UTC) | Integrity status |
+| Evidence ID | Description | Source | Collection time (ISO 8601) | Integrity status |
 |---|---|---|---|---|
 | E-001 | [Short description] | [Origin] | [Timestamp / Not recorded] | [Status] |
 
@@ -77,16 +94,17 @@ Create one record for each evidence item.
 | Evidence type | [File / URL / Screenshot / Log / Network capture / Report / Other] |
 | Original source | [Originating system, service, URL, device or person] |
 | Source reference | [Original location or reference, safely redacted if necessary] |
-| Collection time | [YYYY-MM-DDTHH:MM:SSZ / Not recorded] |
+| Collection time | [ISO 8601 timestamp with original offset / Timezone unknown / Not recorded] |
 | Collected by | [Analyst identity or team] |
 | Collection method | [How the evidence was acquired] |
 | Tool and version | [Tool name and version / Not applicable] |
 | Original filename | [Filename / Not applicable] |
 | Stored evidence reference | [Vault ID or approved storage reference] |
-| SHA-256 | [64-character digest / Not calculated] |
+| Initial SHA-256 | [64-character digest / Not calculated] |
+| Post-copy SHA-256 | [64-character digest / Not calculated / Not applicable] |
 | Post-copy verification | [Match / Mismatch / Not performed / Failed] |
 | Integrity status | [Pending verification / Verified / Mismatch / Verification failed / Not performed] |
-| Evidence handling status | [Pending collection / Stored in vault / Quarantined / Released / Not retained] |
+| Evidence handling status | [Pending collection / Stored in vault / Quarantined / Retained / Externally released under documented authorisation / Not retained] |
 | Limitations | [Known gaps or acquisition restrictions / None identified] |
 
 **Status distinction:** Integrity status records the result of evidence integrity verification. Evidence handling status records the current handling state of the evidence. These statuses are independent and must not be treated as interchangeable.
@@ -121,14 +139,15 @@ or other secrets in this report.
 
 Record directly observed facts without mixing them with interpretation.
 
-| Observation ID | Observation | Evidence reference | Verification |
-|---|---|---|---|
-| OBS-001 | [What was directly observed] | E-001 | [How it was verified] |
+| Observation ID | Observation | Evidence reference | Observation time (ISO 8601) | Verification |
+|---|---|---|---|---|
+| OBS-001 | [What was directly observed] | E-001 | [Timestamp with original offset / Timezone unknown / Not recorded] | [How it was verified] |
 
 For each observation:
 - Describe exactly what was seen or measured.
 - Identify the supporting evidence.
-- Record the observation time where available.
+- Record the observation time separately from the evidence collection time.
+- Preserve the original timezone offset where available.
 - Distinguish observation from inference.
 
 ## 6. Source Reliability
@@ -161,6 +180,15 @@ For each source, explain:
 
 A reliability rating without supporting reasoning is incomplete.
 
+**Reliability assessment safeguards:**
+
+- Assess source reliability separately from the accuracy of individual claims.
+- Do not treat repeated reporting of the same original information
+  as independent corroboration.
+- Record the basis and limitations of any corroboration.
+- Do not assign a High rating solely because a source is well known
+  or widely used.
+
 ## 7. Analysis
 
 ### Technical findings
@@ -170,6 +198,13 @@ A reliability rating without supporting reasoning is incomplete.
 ### Evidence correlation
 
 [Identify relationships between observations and evidence items.]
+
+**Correlation safeguards:**
+
+- Distinguish temporal or contextual association from demonstrated causation.
+- Do not infer malicious intent from an indicator match alone.
+- Explain whether each relationship is directly supported,
+  inferred, or remains unverified.
 
 ### Reasoning chain
 
@@ -182,6 +217,15 @@ For each significant finding, document:
 | Interpretation | [Why does the evidence support the claim?] |
 | Alternative explanation | [What else could explain the observation?] |
 | Confidence | [High / Moderate / Low, with reasoning] |
+
+**Confidence assessment guidance:**
+
+- High: Strong, relevant and reliable evidence supports the finding, and material alternative explanations have been reasonably addressed.
+- Moderate: Relevant evidence supports the finding, but meaningful gaps or unresolved alternative explanations remain.
+- Low: Evidence is limited, indirect, conflicting, or insufficiently verified.
+
+Confidence describes the strength of the supporting evidence,
+not the severity of the suspected incident.
 
 ### Alternative explanations
 
@@ -258,6 +302,9 @@ Document:
 
 Clearly distinguish known limitations from unverified assumptions.
 
+For each material limitation, explain how it affects the
+scope, reliability or confidence of the assessment.
+
 ## 12. Success Criteria
 
 State what would count as meeting the investigation objectives.
@@ -277,6 +324,9 @@ Summarise:
 - The most important supporting evidence.
 - Recommended next steps.
 
+The final verdict and confidence must be consistent with
+Section 8. Document any subsequent change and its justification.
+
 ## 14. References
 
 List relevant reports, public sources, vendor documentation,
@@ -285,6 +335,9 @@ supporting materials and internal evidence references.
 | Reference ID | Title / Description | Source | Access date |
 |---|---|---|---|
 | REF-001 | [Description] | [URL or document reference] | [YYYY-MM-DD] |
+
+Where available, record the publication date, version or
+retrieval details needed to identify the source consulted.
 
 ---
 
