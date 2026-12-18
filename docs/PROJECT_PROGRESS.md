@@ -93,7 +93,7 @@ Commits:
 
 ## 5. Evidence Vault and Chain of Custody
 
-**Status: Foundation publicly committed; further implementation in local development**
+**Status: Implementation milestone publicly committed; further review ongoing**
 
 The evidence-management architecture separates responsibilities for:
 
@@ -129,7 +129,7 @@ The hash chain helps detect modifications to recorded history. It does not indep
 
 ## 6. Evidence Integrity and Acquisition
 
-**Status: Acquisition service implemented locally; further review and hardening ongoing**
+**Status: Acquisition implementation publicly committed; further review and hardening ongoing**
 
 The evidence-acquisition workflow is coordinated by `EvidenceAcquisitionService`.
 
@@ -168,7 +168,7 @@ SHA-256 comparison establishes whether the compared file contents match. It does
 
 ## 7. Quarantine and Audit Controls
 
-**Status: Registry, audit and transaction components implemented locally; continued review required**
+**Status: Registry, audit and transaction components publicly committed; continued review required**
 
 The quarantine workflow preserves copied evidence when an integrity mismatch is detected.
 
@@ -199,7 +199,7 @@ A local hash chain provides tamper evidence, not absolute tamper prevention. Ind
 
 ## 8. Acquisition Journal and Recovery-State Validation
 
-**Status: Journal implemented locally; service-level recovery execution outstanding**
+**Status: Journal implementation publicly committed; service-level recovery execution outstanding**
 
 `AcquisitionJournal` maintains an append-only acquisition event history.
 
@@ -303,7 +303,7 @@ Dependencies are listed in `requirements.txt`.
 | Tests passed | 735 |
 | Tests skipped | 1 |
 | Test failures | 0 |
-| Test duration | 31.37 seconds |
+| Test duration | 33.88 seconds |
 
 These figures represent a local full-suite test run.
 
@@ -318,19 +318,19 @@ Coverage percentages are not reported here because a matching current coverage r
 | Cross-process locking | Publicly committed |
 | Repository concurrency controls | Publicly committed |
 | Investigation reporting | Publicly committed |
-| Evidence vault foundation | Foundation publicly committed; further work local |
-| Evidence metadata registry | Implemented; further review ongoing |
-| SHA-256 integrity verification | Implemented locally |
-| Evidence acquisition service | Implemented locally; failure handling and reconciliation-state recording tested |
-| Chain-of-custody ledger | Foundation publicly committed; further work local |
-| Quarantine registry and audit controls | Implemented locally; further review ongoing |
-| Acquisition journal | Implemented locally; service-level recovery outstanding |
-| Remote checkpoint simulator | Implemented locally; broader security review ongoing |
+| Evidence vault foundation | Publicly committed; further review ongoing |
+| Evidence metadata registry | Publicly committed; further review ongoing |
+| SHA-256 integrity verification | Publicly committed |
+| Evidence acquisition service | Publicly committed; failure handling and reconciliation-state recording tested |
+| Chain-of-custody ledger | Publicly committed; further review ongoing |
+| Quarantine registry and audit controls | Publicly committed; further review ongoing |
+| Acquisition journal | Publicly committed; service-level recovery outstanding |
+| Remote checkpoint simulator | Publicly committed; broader security review ongoing |
 | Independent cloud trust service | Planned |
 | Production remote API | Planned |
 | Full Aegis test suite | 735 passed, 1 skipped in the 16 December 2026 verified run |
 
-**Publication status:** The acquisition, quarantine, journal and remote-checkpoint implementation work described in this report has not yet been committed and pushed as a complete milestone. The report distinguishes this local development from previously published work.
+**Publication status:** The acquisition, quarantine, journal and remote-checkpoint implementation described in this report was committed and pushed to GitHub on 16 December 2026 in commit `99978ad` (`feat: add evidence acquisition and forensic integrity workflows`). The published repository contains this implementation milestone. Further development items remain identified separately as future work.
 
 ## 12. Engineering Principles
 
@@ -361,10 +361,9 @@ A feature is not considered complete merely because implementation has finished.
 
 ## 14. Next Engineering Priorities
 
-1. Complete final documentation and architecture review.
+1. Finalise recruiter-facing documentation and architecture presentation.
 2. Prepare reproducible demonstrations and portfolio screenshots.
-3. Verify repository hygiene and release contents.
-4. Publish the completed local implementation milestone.
+3. Review repository presentation and release hygiene.
 
 Future engineering work includes service-level recovery,
 independent remote checkpoint infrastructure and expanded
@@ -374,7 +373,7 @@ detection engineering.
 
 This report combines previously published GitHub milestones with local development and test results verified during the ongoing engineering sessions.
 
-Publicly committed work is linked where possible. Local implementation that has not yet been published is explicitly identified.
+The implementation milestone described in this report is publicly committed in GitHub commit `99978ad`. Future capabilities and work not yet implemented remain explicitly distinguished from the published functionality.
 
 Test results are scoped to their reported execution. Focused test coverage must not be represented as full-project coverage.
 

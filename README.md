@@ -290,7 +290,7 @@ python -m coverage report -m
 | Tests passed | 735 |
 | Tests skipped | 1 |
 | Test failures | 0 |
-| Test duration | 31.37 seconds |
+| Test duration | 33.88 seconds |
 
 These figures represent a local development test run. Coverage percentages are not reported here because a matching current coverage result has not yet been verified.
 
@@ -381,10 +381,9 @@ The evidence vault is initialized outside the source repository by default, unde
 
 ### Current engineering priorities
 
-- Complete final documentation and architecture review.
+- Finalise recruiter-facing documentation and architecture presentation.
 - Prepare reproducible project demonstrations and screenshots.
-- Verify repository contents and release hygiene.
-- Publish the completed implementation milestone.
+- Review repository presentation and release hygiene.
 
 ### Future development
 
