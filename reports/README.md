@@ -17,7 +17,7 @@ Each report should provide a traceable record of:
 
 | Case ID | Investigation | Status | Report |
 |---|---|---|---|
-| AEGIS-2026-001 | OnlyFans URL Investigation | Preliminary assessment completed | [Read report](./AEGIS-2026-001-onlyfans-url-investigation.md) |
+| AEGIS-2026-001 | Web Resource Investigation | Preliminary assessment completed | [Read report](./AEGIS-2026-001-web-resource-investigation.md) |
 
 New investigations should be added to this register.
 
